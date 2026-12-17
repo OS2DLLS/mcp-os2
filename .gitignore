@@ -1,0 +1,49 @@
+# Kompilierte Artefakte
+/os2mcp
+*.exe
+*.test
+*.out
+/bin/
+/build/
+/dist/
+
+# Test- und Coverage-Ausgaben
+coverage.out
+coverage.*
+*.coverprofile
+
+# Lokale Go-Workspace-Overrides (go.mod/go.sum bleiben versioniert)
+go.work
+go.work.sum
+/vendor/
+
+# Cache-, Temp- und Backup-Dateien
+.cache/
+/tmp/
+*.tmp
+*.bak
+*.orig
+*.rej
+*~
+*.swp
+*.swo
+
+# Logs
+*.log
+
+# Editor- und IDE-Konfiguration
+.idea/
+.vscode/
+*.iml
+.DS_Store
+Thumbs.db
+
+# Lokale Umgebung / Secrets
+.env
+.env.*
+*.local
+
+# Falls spaeter Hilfsskripte oder extrahierte Docs entstehen
+__pycache__/
+*.pyc
+/extracted/
