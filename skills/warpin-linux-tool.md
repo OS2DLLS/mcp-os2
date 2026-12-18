@@ -36,6 +36,12 @@ rejects ones written by an incompatible earlier build.
   header, then the package header, then `WIFileHeader` + payload per entry.
   Decompress method-1 entries and compare to the staging files byte-for-byte.
 
+Keep the WIS script ASCII and omit `CODEPAGE` (WarpIN then defaults to codepage
+850). Using `CODEPAGE=1208` needs WarpIN 1.0.19+ with matching xwphelpers; older
+builds abort with `pCodec is NULL.`. Upstream reports show the same message when
+`warpin.exe` is newer than `wpirtl.dll` in `LIBPATH`, so check the OS/2 runtime
+DLLs before editing the package.
+
 WarpIN does not check entry CRCs on extraction; upstream `wic.exe` writes
 inconsistent CRC values for stored files. The Linux port fixes CRC finalisation,
 but byte-level round-trip comparison is the reliable acceptance test.

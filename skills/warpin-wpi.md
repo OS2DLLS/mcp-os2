@@ -22,15 +22,20 @@ polynomial. Initialize with `0xFFFFFFFF` and XOR with `0xFFFFFFFF` at the end.
 
 ## WIS install script
 
-Plain text, HTML-like tags, UTF-8 with `CODEPAGE=1208`. Minimal shape:
+WIS is plain text with HTML-like tags. Keep scripts ASCII and omit `CODEPAGE`:
+WarpIN then uses codepage 850, which avoids the UTF-8 codec path. `CODEPAGE=1208`
+requires WarpIN 1.0.19+ **and** a matching xwphelpers build; with older versions
+installation aborts with `pCodec is NULL.`. Verified upstream cause of that
+message: a new `warpin.exe` combined with an old `wpirtl.dll` in `LIBPATH`
+(`https://groups.google.com/g/comp.os.os2.apps/c/xcTIzRzMUE8`). Check the DLL
+version/path on OS/2 before changing the script. Minimal shape:
 
 ```xml
-<WARPIN CODEPAGE=1208>
+<WARPIN>
 <HEAD>
 <PCK INDEX=1 PACKAGEID="Vendor\App\2\2\0"
      TARGET="$(WARPIN_DEFAULTAPPSPATH)\Vacuum" TITLE="App 2.2.0"
      SELECT NODESELECT
-     CREATEOBJECT="WPProgram|App|<WP_DESKTOP>|EXENAME=$(1)\app.exe;OBJECTID=<APP_EXE>"
      >Package description.</PCK>
 </HEAD>
 <BODY>
@@ -42,7 +47,12 @@ Plain text, HTML-like tags, UTF-8 with `CODEPAGE=1208`. Minimal shape:
 </WARPIN>
 ```
 
-`TARGET=0` on a `NEXTBUTTON` starts installation.
+`TARGET=0` on a `NEXTBUTTON` starts installation. Add `CREATEOBJECT` only after
+this baseline works; WPS-object creation uses extra codepage conversions and can
+surface as `pCodec is NULL.` on older WarpIN builds. Keep IDs free of spaces.
+A proven robust shape uses quoted attributes and four pages (TEXT, CONTAINER,
+CONFIGURE, TEXT with `TARGET="0"`); put the product description on the CONTAINER
+page, where users can also change the target path.
 
 ## Proven workflow
 
