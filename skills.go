@@ -1,6 +1,7 @@
 package main
 
 import (
+	"embed"
 	"fmt"
 	"path/filepath"
 	"sort"
@@ -11,6 +12,7 @@ type Skill struct {
 	ID          string `json:"id"`
 	Title       string `json:"title"`
 	Description string `json:"description"`
+	Kind        string `json:"kind"`
 	Content     string `json:"-"`
 }
 
@@ -18,39 +20,49 @@ type skillSummary struct {
 	ID          string `json:"id"`
 	Title       string `json:"title"`
 	Description string `json:"description"`
+	Kind        string `json:"kind"`
 }
 
 type searchHit struct {
 	Skill   string `json:"skill"`
 	Title   string `json:"title"`
+	Kind    string `json:"kind"`
 	Line    int    `json:"line"`
 	Snippet string `json:"snippet"`
 	Score   int    `json:"score"`
 }
 
 func loadSkills() []Skill {
-	entries, err := skillFiles.ReadDir("skills")
+	skills := loadSkillFS(skillFiles, "skills", "", "skill")
+	// The API reference is vendored into the binary: answering an OS/2 API
+	// question needs neither the upstream GitHub repo nor installed INF books.
+	skills = append(skills, loadSkillFS(referenceFiles, "os2ref", "ref-", "reference")...)
+	sort.Slice(skills, func(i, j int) bool { return skills[i].ID < skills[j].ID })
+	return skills
+}
+
+func loadSkillFS(files embed.FS, dir, prefix, kind string) []Skill {
+	entries, err := files.ReadDir(dir)
 	if err != nil {
 		panic(err)
 	}
-	skills := make([]Skill, 0, len(entries))
+	result := make([]Skill, 0, len(entries))
 	for _, entry := range entries {
 		if entry.IsDir() || !strings.HasSuffix(entry.Name(), ".md") {
 			continue
 		}
-		data, err := skillFiles.ReadFile("skills/" + entry.Name())
+		data, err := files.ReadFile(dir + "/" + entry.Name())
 		if err != nil {
 			panic(err)
 		}
 		content := strings.ReplaceAll(string(data), "\r\n", "\n")
-		id := strings.TrimSuffix(entry.Name(), ".md")
 		title, description := skillMetadata(content)
-		skills = append(skills, Skill{
-			ID: id, Title: title, Description: description, Content: content,
+		result = append(result, Skill{
+			ID:    prefix + strings.TrimSuffix(entry.Name(), ".md"),
+			Title: title, Description: description, Kind: kind, Content: content,
 		})
 	}
-	sort.Slice(skills, func(i, j int) bool { return skills[i].ID < skills[j].ID })
-	return skills
+	return result
 }
 
 func skillMetadata(content string) (string, string) {
@@ -74,6 +86,11 @@ func skillMetadata(content string) (string, string) {
 	if title == "" {
 		title = "OS/2 skill"
 	}
+	if index := strings.Index(description, ". "); index > 0 && index < 200 {
+		description = description[:index+1]
+	} else if len(description) > 200 {
+		description = strings.TrimSpace(description[:197]) + "..."
+	}
 	return title, description
 }
 
@@ -90,13 +107,13 @@ func (s *server) skillSummaries() []skillSummary {
 	result := make([]skillSummary, 0, len(s.skills))
 	for _, skill := range s.skills {
 		result = append(result, skillSummary{
-			ID: skill.ID, Title: skill.Title, Description: skill.Description,
+			ID: skill.ID, Title: skill.Title, Description: skill.Description, Kind: skill.Kind,
 		})
 	}
 	return result
 }
 
-func (s *server) searchSkills(query string, limit int) []searchHit {
+func (s *server) searchSkills(query string, limit int, scope string) []searchHit {
 	if limit <= 0 {
 		limit = 8
 	}
@@ -107,6 +124,12 @@ func (s *server) searchSkills(query string, limit int) []searchHit {
 	tokens := strings.Fields(query)
 	hits := []searchHit{}
 	for _, skill := range s.skills {
+		if scope == "skill" && skill.Kind != "skill" {
+			continue
+		}
+		if scope == "reference" && skill.Kind != "reference" {
+			continue
+		}
 		lines := strings.Split(skill.Content, "\n")
 		for i, line := range lines {
 			lower := strings.ToLower(line)
@@ -127,7 +150,7 @@ func (s *server) searchSkills(query string, limit int) []searchHit {
 				snippet = snippet[:240] + "..."
 			}
 			hits = append(hits, searchHit{
-				Skill: skill.ID, Title: skill.Title, Line: i + 1,
+				Skill: skill.ID, Title: skill.Title, Kind: skill.Kind, Line: i + 1,
 				Snippet: snippet, Score: score,
 			})
 		}
@@ -168,6 +191,12 @@ func (s *server) resources() []map[string]any {
 			"description": "Repository URLs, paths and environment variables of the cross-build workspace",
 			"mimeType":    "text/markdown",
 		},
+		map[string]any{
+			"uri":         "os2://reference/index",
+			"name":        "Embedded OS/2 API reference index",
+			"description": "All API reference docs compiled into this server; no external repository needed",
+			"mimeType":    "text/markdown",
+		},
 	)
 	return result
 }
@@ -188,6 +217,19 @@ func (s *server) readResource(uri string) (string, error) {
 		return apiDocsResource(), nil
 	case uri == "os2://environment":
 		return environmentResource(), nil
+	case uri == "os2://reference/index":
+		var b strings.Builder
+		b.WriteString("# Embedded OS/2 API reference\n\n")
+		b.WriteString("These `ref-*` skills are compiled into os2mcp. Use `os2_skill_get` with the ID, ")
+		b.WriteString("and its optional `section` argument for large docs. Every fact in the corpus ")
+		b.WriteString("carries a provenance tag such as [DOC-IBM], [OBS-RE], [OBS], [INF] or [SRC].\n\n")
+		for _, skill := range s.skills {
+			if skill.Kind != "reference" || skill.ID == "ref-README" {
+				continue
+			}
+			b.WriteString("- `" + skill.ID + "` - " + skill.Title + ": " + skill.Description + "\n")
+		}
+		return b.String(), nil
 	default:
 		return "", fmt.Errorf("unknown resource %q", uri)
 	}

@@ -134,6 +134,18 @@ func (s *server) prompts() []map[string]any {
 				{"name": "query", "description": "function name or API family", "required": true},
 			},
 		},
+		{
+			"name":        "os2-environment-check",
+			"description": "Probe which OS/2 headers, Toolkit books and target prefix exist on this host before answering",
+			"arguments":   []map[string]any{},
+		},
+		{
+			"name":        "os2-api-reference",
+			"description": "Answer an OS/2 API question from the embedded, source-tagged reference without fetching external repositories",
+			"arguments": []map[string]any{
+				{"name": "topic", "description": "API area or function, e.g. DosOpen, WM_ messages, extended attributes", "required": true},
+			},
+		},
 	}
 }
 
@@ -151,36 +163,39 @@ func (s *server) prompt(name string) (string, error) {
 		return "Use os2_api_lookup for the real declaration in the installed OS/2 Toolkit or kLIBC headers, " +
 			"os2_api_docs to find the matching offline INF reference book, and the skill 'os2-api-map' " +
 			"for the API family and calling convention. Never invent a signature; cite the header file " +
-			"and line returned by the lookup.", nil
+			"and line returned by the lookup. If os2_environment reports no headers or books, say so " +
+			"instead of claiming a local source was consulted.", nil
+	case "os2-environment-check":
+		return "Call os2_environment first. Only claim headers, Toolkit books or a target prefix are " +
+			"available when its probe reports exists: true. Set OS2MCP_HEADER_ROOTS, OS2MCP_BOOK_ROOT " +
+			"and OS2MCP_PREFIX when the OS/2 workspace lives outside the default /data paths.", nil
+	case "os2-api-reference":
+		return "The verified OS/2 API reference is embedded: search it with os2_search (scope 'reference') " +
+			"or read the router skill 'api-reference-router' and the relevant 'ref-*' skill. Use " +
+			"os2_skill_get with the 'section' argument for large docs instead of pulling a whole " +
+			"reference file. Keep each fact's provenance tag ([DOC-IBM], [OBS-RE], [OBS], [INF], [SRC]) " +
+			"and cite the doc ID. Never invent a signature; if the embedded corpus does not answer it, " +
+			"say so rather than fetching an external repository.", nil
 	default:
 		return "", fmt.Errorf("unknown prompt %q", name)
 	}
 }
 
 func environmentResource() string {
-	return `# OS/2 MCP environment
-
-## Repositories
-
-- Organization mirror: https://github.com/OS2DLLS
-- Nix host shell: https://github.com/OS2DLLS/nix.git
-- Cross toolchain: https://github.com/OS2DLLS/cross-os2emx.git
-- Toolkit headers: https://github.com/bitwiseworks/os2tk45.git
-
-## Workspace paths
-
-- /data/nix/shell.nix - Nix host shell (enter with nix-shell)
-- /data/shell.nix - working OS/2 target shell used for cross builds
-- /data/Makefile, /data/nix/Makefile - one-command toolchain bootstrap
-- /data/cross-os2emx/cmake/os2emx-default.cmake - CMake toolchain file
-- /data/os2emx - installed target prefix; /data/os2emx/i686-pc-os2-emx - sysroot
-- /data/os2tk45/h - OS/2 Toolkit 4.5 headers (API lookup corpus)
-- /data/build-nix - build outputs
-
-## Rules
-
-Run every configure, build and install command inside /data/shell.nix.
-Host tools must be Linux binaries; target binaries must be OS/2 OMF.
-A successful link proves compilation, not runtime correctness on OS/2.
-`
+	probe := asJSON(environment())
+	return "# OS/2 MCP environment\n\n" +
+		"## Repositories\n\n" +
+		"- Organization mirror: https://github.com/OS2DLLS\n" +
+		"- Nix host shell: https://github.com/OS2DLLS/nix.git\n" +
+		"- Cross toolchain: https://github.com/OS2DLLS/cross-os2emx.git\n" +
+		"- Toolkit headers: https://github.com/bitwiseworks/os2tk45.git\n\n" +
+		"## Probed local paths\n\n" +
+		"These paths are checked at runtime; `exists: false` means the data is not " +
+		"installed on this host. Defaults can be replaced with `OS2MCP_HEADER_ROOTS`, " +
+		"`OS2MCP_BOOK_ROOT` and `OS2MCP_PREFIX`.\n\n```json\n" + probe + "\n```\n\n" +
+		"## Rules\n\n" +
+		"Run every configure, build and install command inside `/data/shell.nix` when that shell exists.\n" +
+		"Host tools must be Linux binaries; target binaries must be OS/2 OMF.\n" +
+		"A successful link proves compilation, not runtime correctness on OS/2.\n" +
+		"Never claim a header or book was consulted when the probe reports it missing.\n"
 }

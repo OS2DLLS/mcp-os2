@@ -37,11 +37,7 @@ var (
 )
 
 func (idx *apiIndex) roots(extra string) []string {
-	roots := []string{"/data/os2tk45/h", "/data/os2emx/i686-pc-os2-emx/include"}
-	if extra != "" {
-		roots = append(roots, extra)
-	}
-	return roots
+	return headerRoots(extra)
 }
 
 func (idx *apiIndex) all(extra string) ([]apiEntry, error) {

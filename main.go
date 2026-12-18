@@ -17,6 +17,13 @@ import (
 //go:embed skills/*.md
 var skillFiles embed.FS
 
+// Verified, source-tagged OS/2 API reference vendored from
+// github.com/phaelonimaire/claude-os2-toolkit (MIT). It is compiled into the
+// binary so API questions never require network or an external checkout.
+//
+//go:embed os2ref/*.md
+var referenceFiles embed.FS
+
 const protocolVersion = "2024-11-05"
 
 type rpcRequest struct {
@@ -72,15 +79,17 @@ func newServer() *server {
 			Name:        "os2_skill_get",
 			Description: "Return the full text of one OS/2 skill document.",
 			InputSchema: objectSchema(map[string]any{
-				"skill": map[string]any{"type": "string", "description": "skill ID from os2_skill_list"},
+				"skill":   map[string]any{"type": "string", "description": "skill ID from os2_skill_list"},
+				"section": map[string]any{"type": "string", "description": "optional heading substring; return only that section of a large reference doc"},
 			}, []string{"skill"}),
 		},
 		{
 			Name:        "os2_search",
-			Description: "Full-text search across all bundled OS/2 skills.",
+			Description: "Full-text search across all bundled OS/2 skills and the embedded API reference.",
 			InputSchema: objectSchema(map[string]any{
 				"query": map[string]any{"type": "string", "description": "keyword or phrase"},
 				"limit": map[string]any{"type": "integer", "description": "maximum number of hits (default 8)"},
+				"scope": map[string]any{"type": "string", "description": "all, skill or reference (default all)", "enum": []string{"all", "skill", "reference"}},
 			}, []string{"query"}),
 		},
 		{
@@ -116,11 +125,17 @@ func newServer() *server {
 		},
 		{
 			Name:        "os2_api_docs",
-			Description: "Find the offline IBM OS/2 Toolkit reference book (INF/HTML) that documents an API family.",
+			Description: "Find the offline IBM OS/2 Toolkit reference book (INF/HTML) that documents an API family; each result reports whether the book is actually installed.",
 			InputSchema: objectSchema(map[string]any{
-				"query": map[string]any{"type": "string", "description": "family or keyword, e.g. Gpi, PM, sockets"},
-				"limit": map[string]any{"type": "integer", "description": "maximum number of books (default 20)"},
+				"query":     map[string]any{"type": "string", "description": "family or keyword, e.g. Gpi, PM, sockets"},
+				"limit":     map[string]any{"type": "integer", "description": "maximum number of books (default 20)"},
+				"book_root": map[string]any{"type": "string", "description": "optional directory containing the INF/HTML books"},
 			}, nil),
+		},
+		{
+			Name:        "os2_environment",
+			Description: "Probe the local OS/2 header roots, Toolkit books and target prefix; report what is available and how to configure it.",
+			InputSchema: objectSchema(nil, nil),
 		},
 	}
 	return s
@@ -229,15 +244,20 @@ func (s *server) callTool(name string, args map[string]any) (string, error) {
 		return asJSON(s.skillSummaries()), nil
 	case "os2_skill_get":
 		id, _ := args["skill"].(string)
+		section, _ := args["section"].(string)
 		skill, ok := s.skillByID(id)
 		if !ok {
 			return "", fmt.Errorf("unknown skill %q", id)
 		}
-		return skill.Content, nil
+		if section == "" {
+			return skill.Content, nil
+		}
+		return skillSection(skill.Content, section)
 	case "os2_search":
 		query, _ := args["query"].(string)
 		limit := intArg(args, "limit", 8)
-		return asJSON(s.searchSkills(query, limit)), nil
+		scope, _ := args["scope"].(string)
+		return asJSON(s.searchSkills(query, limit, scope)), nil
 	case "os2_cross_build_plan":
 		stage, _ := args["stage"].(string)
 		return crossBuildPlan(stage), nil
@@ -256,7 +276,10 @@ func (s *server) callTool(name string, args map[string]any) (string, error) {
 	case "os2_api_docs":
 		query, _ := args["query"].(string)
 		limit := intArg(args, "limit", 20)
-		return asJSON(apiDocs(query, limit)), nil
+		root, _ := args["book_root"].(string)
+		return asJSON(apiDocs(query, limit, root)), nil
+	case "os2_environment":
+		return asJSON(environment()), nil
 	default:
 		return "", fmt.Errorf("unknown tool %q", name)
 	}
