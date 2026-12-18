@@ -25,6 +25,29 @@ only when Matrix E2EE was built with libolm.
 `plugins/sqldrivers/qsqlite.dll`, `plugins/tls/qopenssl.dll`, `qcert.dll`.
 Also ship `qt.conf` when the application expects plugin paths relative to it.
 
+## Fonts (emoji and Unicode symbols)
+
+Qt's OS/2 QPA uses `QFreeTypeFontDatabase` and scans only `QT_QPA_FONTDIR`
+or `C:/PSFONTS`. OS/2 system fonts have a serif UI face and no emoji glyphs,
+so emoji/Unicode symbols render as empty boxes. Linux gets Noto Sans and
+emoji fallback through fontconfig.
+
+Two app-local mechanisms avoid system-wide font changes:
+
+- Register bundled TTF files at startup with
+  `QFontDatabase::addApplicationFont()` and keep their family names in
+  `applicationFontFamilies()`; use the emoji family for emoji text and
+  select a sans-serif family (e.g. `QApplication::setFont(QFont("Noto Sans"))`)
+  on OS/2 when a nicer UI font is wanted.
+- A standalone WarpIN package installs the fonts into `C:\PSFONTS` for all
+  Qt applications:
+  `https://github.com/OS2DLLS/os2-emoji-font-package.git`
+
+That package installs `NotoSans-Regular.ttf`, `NotoSans-Bold.ttf` and
+`NotoColorEmoji.ttf`. Noto Color Emoji is OFL-1.1 (ship the license) and uses
+CBDT color glyphs; on a Qt build without color-font support use a monochrome
+emoji font instead.
+
 ## How to discover the exact set
 
 OMF modules record imported module names without the `.dll` extension. Scan

@@ -70,6 +70,19 @@ Rules: bundle all runtime DLLs and Qt plugins; do **not** include the plugin SDK
 (headers/CMake files) in an end-user package; document only what the archive
 really contains (translation catalogs only when `.qm` files were produced).
 
+## Standalone asset/font packages
+
+Not every installable asset has to be inside the application WPI. A font
+package is a useful separate WPI: it installs fonts into a shared OS/2
+directory for all Qt applications instead of duplicating them in every app.
+Public example: `https://github.com/OS2DLLS/os2-emoji-font-package.git`
+(`./build.sh` produces `vacuum-emoji-fonts-1.0.0-os2.wpi` with Noto Sans
+Regular/Bold, Noto Color Emoji and the license notice, installed into
+`C:\PSFONTS`). Keep its WIS ASCII/CRLF, omit `CODEPAGE`, and validate the
+result with `file ...wpi` (`OS/2 WarpIN Archive`). Remember that installing a
+font does not change an application's default Qt font: the app must select
+the family explicitly.
+
 Sources: WarpIN SVN `https://svn.netlabs.org/repos/warpin/trunk/`,
 `include/wiarchive/wiarchive.h`, `src/wiarchive/wiarchiverw.cpp`, and the
 `file(1)` magic entry. Real WIS examples: Netlabs libc ticket 126
