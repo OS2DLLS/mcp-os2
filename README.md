@@ -56,9 +56,9 @@ The server communicates over stdin/stdout; diagnostics go to stderr.
 
 ## Bundled skills
 
-`cmake-build-os2`, `cross-compile-setup`, `os2-api-map`, `runtime-dlls`,
-`toolchain-pitfalls`, `warpin-wpi`, `warpin-linux-tool`. Use `os2_skill_list`
-and `os2_skill_get` to read them from any MCP client.
+`cmake-build-os2`, `cross-compile-setup`, `os2-api-map`, `os2-systray`,
+`runtime-dlls`, `toolchain-pitfalls`, `warpin-wpi`, `warpin-linux-tool`. Use
+`os2_skill_list` and `os2_skill_get` to read them from any MCP client.
 
 ## API index
 
