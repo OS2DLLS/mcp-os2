@@ -2,6 +2,8 @@
 
 `wic.exe` is an OS/2 host program; Wine cannot run OS/2 PM executables. On a
 Linux cross-build host, generate the WPI directly from its documented format.
+A native alternative built from WarpIN's own archive backend is
+`/data/warpin/bin/wic` – see the skill `warpin-linux-tool`.
 
 ## Archive layout (WarpIN 0.9.13+, revision 3/4)
 

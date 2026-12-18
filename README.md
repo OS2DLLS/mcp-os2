@@ -54,6 +54,12 @@ The server communicates over stdin/stdout; diagnostics go to stderr.
 - Resources: `os2://skill/<id>`, `os2://api/families`, `os2://api/books`, `os2://environment`
 - Prompts: `os2-cross-build`, `os2-warpin-package`, `os2-api-research`
 
+## Bundled skills
+
+`cmake-build-os2`, `cross-compile-setup`, `os2-api-map`, `runtime-dlls`,
+`toolchain-pitfalls`, `warpin-wpi`, `warpin-linux-tool`. Use `os2_skill_list`
+and `os2_skill_get` to read them from any MCP client.
+
 ## API index
 
 `os2_api_lookup` searches, by default:
